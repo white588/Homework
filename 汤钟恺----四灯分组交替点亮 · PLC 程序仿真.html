@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>四灯分组交替点亮 · PLC 程序仿真</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1280px; height:720px; overflow:hidden; background:#16202f; }
+  body { font-family:"Microsoft YaHei","Segoe UI",sans-serif; color:#e6edf7;
+         -webkit-font-smoothing:antialiased; }
+  .app { width:1280px; height:720px; display:flex; flex-direction:column; }
+
+  header { height:58px; flex:0 0 58px; display:flex; align-items:center; padding:0 16px;
+           background:linear-gradient(90deg,#0e1826 0%,#1b2a3e 55%,#153650 100%);
+           border-bottom:2px solid #2f9ec4; }
+  .badge { width:38px; height:38px; border-radius:8px; background:#0f2536; border:1px solid #2f9ec4;
+           color:#5fd2f0; font-size:9px; font-weight:700; line-height:1.15; text-align:center;
+           display:flex; align-items:center; justify-content:center; margin-right:12px; }
+  .ttl { font-size:17px; font-weight:700; letter-spacing:.8px; }
+  .sub { font-size:10px; color:#7f9bb8; margin-top:3px; letter-spacing:.3px; }
+  .chips { margin-left:auto; display:flex; gap:8px; }
+  .chip { border:1px solid #35506b; border-radius:12px; padding:4px 10px; font-size:10.5px;
+          color:#a9c3da; background:#132132; }
+  .chip b { color:#5fd2f0; font-weight:700; font-family:Consolas,monospace; }
+  .chip.bad { border-color:#7d3a3a; background:#2a1618; }
+  .chip.bad b { color:#ff8d8d; }
+
+  main { flex:1; display:flex; gap:12px; padding:10px 14px; }
+  .card { background:#1d2938; border:1px solid #2e3f54; border-radius:10px; padding:10px 12px; }
+  .h { display:flex; align-items:baseline; padding-bottom:6px; border-bottom:1px dashed #33475e;
+       margin-bottom:8px; }
+  .h .t { font-size:12px; font-weight:700; color:#8fb4d1; letter-spacing:.8px; }
+  .h .n { margin-left:auto; font-size:9.5px; color:#5f7f9b; }
+
+  .col-left { width:262px; flex:0 0 262px; display:flex; flex-direction:column; gap:10px; }
+  .col-mid { width:620px; flex:0 0 620px; }
+  .col-right { flex:1; display:flex; flex-direction:column; gap:10px; }
+
+  /* 硬件按钮 */
+  .hwbtn { display:flex; align-items:center; height:44px; border-radius:8px; padding:0 10px;
+           background:#18232f; border:1px solid #33475e; margin-bottom:9px; position:relative;
+           transition:background .08s, border-color .08s, transform .08s; }
+  .hwbtn .nm { font-size:12px; color:#dce8f5; }
+  .hwbtn .ad { font-family:Consolas,monospace; font-size:10px; color:#6d879f; margin-left:6px; }
+  .hwbtn .st { margin-left:auto; font-family:Consolas,monospace; font-size:12px; font-weight:700;
+               color:#4d6480; }
+  .hwbtn.on { background:#123246; border-color:#37b6e0; box-shadow:0 0 12px rgba(55,182,224,.35);
+              transform:translateY(1px); }
+  .hwbtn.on .st { color:#7fe6ff; }
+  .hwbtn.nc .nm::after { content:"（常闭）"; font-size:9.5px; color:#6d879f; }
+
+  .kv2 { display:flex; justify-content:space-between; font-size:10.5px; color:#8aa3ba;
+         padding:2.5px 0; border-bottom:1px solid #22303f; }
+  .kv2:last-child { border-bottom:none; }
+  .kv2 b { color:#bfe0f2; font-family:Consolas,monospace; font-weight:600; }
+  .kv2 b.hi { color:#7fe0a6; }
+  .kv2 b.cy { color:#7fe6ff; }
+
+  /* 拨码 */
+  .dipwrap { display:flex; gap:0; }
+  .group { width:302px; }
+  .group + .group { margin-left:16px; padding-left:16px; border-left:1px solid #2c3d51; }
+  .ghead { display:flex; align-items:flex-end; margin-bottom:8px; }
+  .ghead .nm { font-size:13px; color:#dce8f5; font-weight:600; }
+  .ghead .tg { font-size:9.5px; color:#6f8ba6; margin-left:6px; font-family:Consolas,monospace; }
+  .hex { margin-left:auto; text-align:right; font-family:Consolas,monospace; font-size:16px;
+         font-weight:700; color:#7fe0a6; line-height:1.05; }
+  .hex i { display:block; font-style:normal; font-size:9px; color:#5b7c98; font-weight:400; }
+  .dips { display:flex; gap:10px; }
+  .dip { width:52px; text-align:center; cursor:pointer; }
+  .dip .sw { width:52px; height:56px; border-radius:8px; background:#141e2b; border:1px solid #38495f;
+             position:relative; box-shadow:inset 0 2px 6px rgba(0,0,0,.6);
+             transition:border-color .1s, background .1s; }
+  .knob { position:absolute; left:6px; width:38px; height:22px; border-radius:5px;
+          background:linear-gradient(180deg,#93a9c0,#5b7186); box-shadow:0 1px 3px rgba(0,0,0,.5);
+          transition:top .12s, bottom .12s, background .12s; }
+  .up { top:5px; } .dn { top:29px; }
+  .sw.on { border-color:#2ea8cf; background:#0f2433; }
+  .sw.on .knob { background:linear-gradient(180deg,#5ed8f7,#1e93bd);
+                 box-shadow:0 0 10px rgba(79,208,242,.6); }
+  .dip .lbl { font-size:11px; color:#a8c0d6; margin-top:5px; font-weight:700; }
+  .dip .w { font-size:9px; color:#6d879f; margin-top:1px; }
+  .led { width:9px; height:9px; border-radius:50%; margin:5px auto 0; background:#2c3b4d; }
+  .led.r { background:#ff5d5d; box-shadow:0 0 7px rgba(255,93,93,.85); }
+  .led.y { background:#ffcf4d; box-shadow:0 0 7px rgba(255,207,77,.85); }
+  .led.g { background:#4dff9e; box-shadow:0 0 7px rgba(77,255,158,.85); }
+  .led.w { background:#fff; box-shadow:0 0 8px rgba(255,255,255,.9); }
+  .lockbar { margin-top:8px; font-size:9.5px; color:#f0bf62; height:16px; letter-spacing:.3px; }
+  .lockbar.free { color:#7fd7ea; }
+  .dipwrap.locked .dip { cursor:not-allowed; }
+  .dipwrap.locked .dip .sw { opacity:.55; }
+
+  /* 相位流程 */
+  .phase { display:flex; align-items:center; margin-top:2px; }
+  .node { flex:1; text-align:center; border:1px solid #33475e; border-radius:8px; padding:7px 2px;
+          background:#18232f; transition:all .15s; }
+  .node .c { font-family:Consolas,monospace; font-size:12px; color:#8fb4d1; font-weight:700; }
+  .node .t { font-size:9px; color:#7d95ab; margin-top:2px; }
+  .node.act { border-color:#37b6e0; background:#123246; box-shadow:0 0 14px rgba(55,182,224,.45); }
+  .node.act .c { color:#7fe6ff; }
+  .node.act .t { color:#c8ecf9; }
+  .arw { width:12px; text-align:center; color:#41607c; font-size:11px; }
+
+  /* 数值条 */
+  .kvs { display:flex; gap:8px; margin-top:9px; }
+  .kv { flex:1; background:#18232f; border:1px solid #33475e; border-radius:8px; padding:6px 10px; }
+  .kv .k { font-size:9.5px; color:#7d95ab; }
+  .kv .v { font-family:Consolas,monospace; font-size:17px; font-weight:700; color:#7fe0a6; }
+  .kv .v.cy { color:#7fe6ff; }
+  .bar { height:7px; border-radius:4px; background:#243141; margin-top:5px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#37b6e0,#7fe6ff);
+           transition:width .1s linear; }
+
+  /* 四路灯 */
+  .lamps { display:flex; gap:9px; margin-top:9px; }
+  .lamp { flex:1; text-align:center; background:#18232f; border:1px solid #33475e; border-radius:8px;
+          padding:7px 2px 6px; }
+  .bulb { width:44px; height:44px; border-radius:50%; margin:0 auto; background:#2a3746;
+          border:2px solid #3b4e64; transition:all .1s; }
+  .lamp.on .bulb.r { background:radial-gradient(circle at 35% 28%,#ffb3b3,#dd1c1c); border-color:#ff7a7a;
+                     box-shadow:0 0 16px rgba(255,60,60,.75); }
+  .lamp.on .bulb.y { background:radial-gradient(circle at 35% 28%,#ffe9a8,#e0a800); border-color:#ffd970;
+                     box-shadow:0 0 16px rgba(255,207,77,.75); }
+  .lamp.on .bulb.g { background:radial-gradient(circle at 35% 28%,#b6ffd2,#12a05c); border-color:#6cf0a8;
+                     box-shadow:0 0 16px rgba(77,255,158,.7); }
+  .lamp.on .bulb.w { background:radial-gradient(circle at 35% 28%,#ffffff,#cfdae4); border-color:#fff;
+                     box-shadow:0 0 18px rgba(255,255,255,.8); }
+  .lamp .nm { font-size:10.5px; color:#c3d5e6; margin-top:5px; }
+  .lamp .q { font-family:Consolas,monospace; font-size:9px; color:#6d879f; }
+
+  /* 三态 + 按钮 */
+  .sts { display:flex; gap:8px; margin-top:9px; }
+  .st { flex:1; display:flex; align-items:center; font-size:11px; color:#7e97ae;
+        background:#18232f; border:1px solid #2b3b4d; border-radius:7px; padding:6px 8px; }
+  .st .dot { width:9px; height:9px; border-radius:50%; background:#2c3b4d; margin-right:7px;
+             transition:all .12s; }
+  .st.on { color:#eaf6ff; border-color:#356f4d; background:#14261d; }
+  .st.on .dot { background:#43e08a; box-shadow:0 0 9px rgba(67,224,138,.9); }
+  .st.on.fault { border-color:#7d3a3a; background:#2a1618; }
+  .st.on.fault .dot { background:#ff5d5d; box-shadow:0 0 9px rgba(255,93,93,.9); }
+  .st.on.stop .dot { background:#f0bf62; box-shadow:0 0 9px rgba(240,191,98,.9); }
+
+  .btns { display:flex; gap:9px; margin-top:9px; }
+  .btn { flex:1; height:40px; border-radius:8px; font-size:13px; font-weight:700; letter-spacing:2px;
+         display:flex; align-items:center; justify-content:center; cursor:pointer;
+         transition:transform .08s, box-shadow .08s, filter .08s; }
+  .b1 { background:linear-gradient(180deg,#2bd884,#0f9e57); color:#04210f; }
+  .b2 { border:1.5px solid #e05656; color:#ff9090; background:#2a1618; }
+  .b3 { border:1.5px solid #d3a33c; color:#f2c76f; background:#2a2313; }
+  .btn.on { transform:translateY(2px); filter:brightness(1.25);
+            box-shadow:0 0 14px rgba(255,255,255,.35); }
+
+  /* 输出灯组（右列） */
+  .qrow { display:flex; gap:6px; margin-top:6px; }
+  .q { flex:1; text-align:center; font-family:Consolas,monospace; font-size:10.5px;
+       padding:5px 0; border-radius:6px; background:#18232f; border:1px solid #33475e; color:#6d879f; }
+  .q.on { background:#123246; border-color:#37b6e0; color:#7fe6ff; font-weight:700; }
+
+  footer { height:60px; flex:0 0 60px; padding:6px 16px 8px; border-top:1px solid #27364a;
+           background:#131d2a; }
+  .hint { font-size:12.5px; color:#bfe0f2; letter-spacing:.2px; height:22px; }
+  .hint b { color:#7fe6ff; }
+  .foot2 { display:flex; font-size:10px; color:#6d879f; margin-top:4px; }
+  .foot2 span + span { margin-left:18px; }
+  .foot2 b { color:#9fc0d8; font-family:Consolas,monospace; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="badge">S7<br>1200</div>
+    <div>
+      <div class="ttl">四灯分组交替点亮 · PLC 程序仿真运行</div>
+      <div class="sub">OB1 相位码 16#00～16#04 ＋ 共享定时器 T_Seq　｜　FC10（SCL）亮灯组合与三态</div>
+    </div>
+    <div class="chips">
+      <div class="chip">Phase <b id="c-phase">16#00</b></div>
+      <div class="chip">Run <b id="c-run">0</b></div>
+      <div class="chip" id="c-fault-chip">Fault <b id="c-fault">0</b></div>
+      <div class="chip">倍率 <b id="c-speed">1×</b></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ 左列：现场输入 ============ -->
+    <div class="col-left">
+      <div class="card" style="flex:0 0 auto;">
+        <div class="h"><div class="t">现场输入</div><div class="n">I0.0 / I0.1 / I0.2</div></div>
+        <div class="hwbtn" id="h-i00"><span class="nm">SB1 启动</span><span class="ad">I0.0</span>
+          <span class="st" id="s-i00">0</span></div>
+        <div class="hwbtn nc" id="h-i01"><span class="nm">SB2 停止</span><span class="ad">I0.1</span>
+          <span class="st" id="s-i01">1</span></div>
+        <div class="hwbtn" id="h-i02"><span class="nm">SB3 复位</span><span class="ad">I0.2</span>
+          <span class="st" id="s-i02">0</span></div>
+        <div class="kv2"><span>仿真时间</span><b id="v-time" class="cy">0.0 s</b></div>
+        <div class="kv2"><span>扫描周期</span><b>4 ms</b></div>
+        <div class="kv2"><span>本轮相位计时</span><b id="v-et2" class="hi">0.0 / 30.0 s</b></div>
+      </div>
+      <div class="card" style="flex:1;">
+        <div class="h"><div class="t">程序流程</div><div class="n">OB1 网络 0～7</div></div>
+        <div class="kv2"><span>网络 0</span><b>上电初始化</b></div>
+        <div class="kv2"><span>网络 1</span><b>SR 运行标志（复位优先）</b></div>
+        <div class="kv2"><span>网络 2</span><b>组值校验 · 故障锁存</b></div>
+        <div class="kv2"><span>网络 3</span><b>PT 预设 · T_Seq 计时</b></div>
+        <div class="kv2"><span>网络 4</span><b>相位推进 · T_Rst</b></div>
+        <div class="kv2"><span>网络 5</span><b>相位清零（优先）</b></div>
+        <div class="kv2"><span>网络 6</span><b>CALL FC10</b></div>
+        <div class="kv2"><span>网络 7</span><b>Fault 封锁 → Q0.x</b></div>
+      </div>
+    </div>
+
+    <!-- ============ 中列：HMI 画面 ============ -->
+    <div class="col-mid">
+      <div class="card" style="height:100%;">
+        <div class="h"><div class="t">HMI 运行监控画面</div>
+          <div class="n">选灯拨码 · 相位流程 · 输出状态</div></div>
+
+        <div class="dipwrap" id="dipwrap">
+          <div class="group">
+            <div class="ghead"><span class="nm">第一组</span><span class="tg">Group1</span>
+              <span class="hex" id="v-g1">16#09<i>红 ＋ 白</i></span></div>
+            <div class="dips" id="dips1">
+              <div class="dip" data-g="1" data-b="1"><div class="sw on"><div class="knob up"></div></div>
+                <div class="lbl">1</div><div class="w">HL1 红</div><div class="led r"></div></div>
+              <div class="dip" data-g="1" data-b="2"><div class="sw"><div class="knob dn"></div></div>
+                <div class="lbl">2</div><div class="w">HL2 黄</div><div class="led"></div></div>
+              <div class="dip" data-g="1" data-b="4"><div class="sw"><div class="knob dn"></div></div>
+                <div class="lbl">4</div><div class="w">HL3 绿</div><div class="led"></div></div>
+              <div class="dip" data-g="1" data-b="8"><div class="sw on"><div class="knob up"></div></div>
+                <div class="lbl">8</div><div class="w">HL4 白</div><div class="led w"></div></div>
+            </div>
+          </div>
+          <div class="group">
+            <div class="ghead"><span class="nm">第二组</span><span class="tg">Group2</span>
+              <span class="hex" id="v-g2">16#06<i>黄 ＋ 绿</i></span></div>
+            <div class="dips" id="dips2">
+              <div class="dip" data-g="2" data-b="1"><div class="sw"><div class="knob dn"></div></div>
+                <div class="lbl">1</div><div class="w">HL1 红</div><div class="led"></div></div>
+              <div class="dip" data-g="2" data-b="2"><div class="sw on"><div class="knob up"></div></div>
+                <div class="lbl">2</div><div class="w">HL2 黄</div><div class="led y"></div></div>
+              <div class="dip" data-g="2" data-b="4"><div class="sw on"><div class="knob up"></div></div>
+                <div class="lbl">4</div><div class="w">HL3 绿</div><div class="led g"></div></div>
+              <div class="dip" data-g="2" data-b="8"><div class="sw"><div class="knob dn"></div></div>
+                <div class="lbl">8</div><div class="w">HL4 白</div><div class="led"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="lockbar" id="lk">锁定中（相位 16#01～16#04，运行中不可改）</div>
+
+        <div class="phase">
+          <div class="node" id="ph0"><div class="c">16#00</div><div class="t">待机</div></div>
+          <div class="arw">→</div>
+          <div class="node" id="ph1"><div class="c">16#01</div><div class="t">一组亮</div></div>
+          <div class="arw">→</div>
+          <div class="node" id="ph2"><div class="c">16#02</div><div class="t">换组熄灭</div></div>
+          <div class="arw">→</div>
+          <div class="node" id="ph3"><div class="c">16#03</div><div class="t">二组亮</div></div>
+          <div class="arw">→</div>
+          <div class="node" id="ph4"><div class="c">16#04</div><div class="t">换组熄灭</div></div>
+        </div>
+
+        <div class="kvs">
+          <div class="kv"><div class="k">T_Seq 预设 PT_Set</div><div class="v" id="v-pt">T#30s</div></div>
+          <div class="kv"><div class="k">已计时 ET</div><div class="v cy" id="v-et">0.0 s</div>
+            <div class="bar"><i id="v-bar"></i></div></div>
+          <div class="kv"><div class="k">亮灯组合 Mask</div><div class="v" id="v-mask">16#09</div></div>
+        </div>
+
+        <div class="lamps">
+          <div class="lamp" id="l1"><div class="bulb r"></div><div class="nm">HL1 红灯</div>
+            <div class="q">Q0.0</div></div>
+          <div class="lamp" id="l2"><div class="bulb y"></div><div class="nm">HL2 黄灯</div>
+            <div class="q">Q0.1</div></div>
+          <div class="lamp" id="l3"><div class="bulb g"></div><div class="nm">HL3 绿灯</div>
+            <div class="q">Q0.2</div></div>
+          <div class="lamp" id="l4"><div class="bulb w"></div><div class="nm">HL4 白灯</div>
+            <div class="q">Q0.3</div></div>
+        </div>
+
+        <div class="sts">
+          <div class="st" id="st-run"><div class="dot"></div>正常运行</div>
+          <div class="st" id="st-stop"><div class="dot"></div>停止</div>
+          <div class="st" id="st-fault"><div class="dot"></div>故障</div>
+        </div>
+
+        <div class="btns">
+          <div class="btn b1" id="b-start">启 动</div>
+          <div class="btn b2" id="b-stop">停 止</div>
+          <div class="btn b3" id="b-reset">复 位</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 右列：DB1 与 FC10 ============ -->
+    <div class="col-right">
+      <div class="card" style="flex:0 0 auto;">
+        <div class="h"><div class="t">DB1 变量监视</div><div class="n">HMI 只读写 DB1</div></div>
+        <div class="kv2"><span>DB1.Phase</span><b id="d-phase" class="cy">16#00</b></div>
+        <div class="kv2"><span>DB1.PT_Set</span><b id="d-pt">T#30s</b></div>
+        <div class="kv2"><span>DB1.T_Done</span><b id="d-tdone">0</b></div>
+        <div class="kv2"><span>DB1.T_Rst</span><b id="d-trset">0</b></div>
+        <div class="kv2"><span>DB1.Run</span><b id="d-run">0</b></div>
+        <div class="kv2"><span>DB1.StopReq</span><b id="d-streq">0</b></div>
+        <div class="kv2"><span>DB1.StartPulse</span><b id="d-spulse">0</b></div>
+        <div class="kv2"><span>DB1.ResetPulse</span><b id="d-rpulse">0</b></div>
+        <div class="kv2"><span>DB1.GroupsOK</span><b id="d-ok">1</b></div>
+        <div class="kv2"><span>DB1.Fault</span><b id="d-fault">0</b></div>
+        <div class="kv2"><span>DB1.Group1</span><b id="d-g1">16#09</b></div>
+        <div class="kv2"><span>DB1.Group2</span><b id="d-g2">16#06</b></div>
+        <div class="kv2"><span>DB1.Mask</span><b id="d-mask" class="hi">16#09</b></div>
+      </div>
+      <div class="card" style="flex:1;">
+        <div class="h"><div class="t">FC10 输出与物理输出</div><div class="n">Fault 常闭封锁</div></div>
+        <div class="kv2"><span>Status_Run</span><b id="d-srun">0</b></div>
+        <div class="kv2"><span>Status_Stop</span><b id="d-sstop">1</b></div>
+        <div class="kv2"><span>Status_Fault</span><b id="d-sfault">0</b></div>
+        <div class="kv2" style="margin-top:6px;"><span>Lamp1～Lamp4</span><b id="d-lamps"
+          style="font-family:Consolas,monospace;">0 0 0 0</b></div>
+        <div class="qrow">
+          <div class="q" id="q0">Q0.0</div><div class="q" id="q1">Q0.1</div>
+          <div class="q" id="q2">Q0.2</div><div class="q" id="q3">Q0.3</div>
+        </div>
+        <div style="font-size:9.5px;color:#6d879f;margin-top:8px;line-height:1.6;">
+          每路线圈前串 <b style="color:#9fc0d8;">DB1.Fault 常闭</b>，
+          故障时即使 Run 未复位也不会误亮；禁止整字节写 QB0。
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="hint" id="hint">① 待机：Phase=16#00，两组组值由拨码写入 Group1=16#09、Group2=16#06</div>
+    <div class="foot2">
+      <span>CPU 1214C DC/DC/DC</span>
+      <span>OB1 梯形图（相位码 + 共享 TON）</span>
+      <span>FC10（SCL）</span>
+      <span>仿真时间 <b id="v-time2">0.0 s</b></span>
+    </div>
+  </footer>
+</div>
+
+<script>
+/* ================= DB1 数据块 ================= */
+const DB = {
+  Phase: 0, Group1: 9, Group2: 6, Mask: 0,
+  PT_Set: 30000, ET: 0, T_Done: false, T_Rst: false,
+  Run: false, StopReq: false, StartReq: false, StartPulse: false, ResetPulse: false,
+  GroupsOK: true, Fault: false,
+  Lamp: [false, false, false, false], Q: [false, false, false, false],
+  Status_Run: false, Status_Stop: true, Status_Fault: false,
+  HMI_Start: false, HMI_Stop: false, HMI_Reset: false
+};
+/* I0.1 为常闭按钮：未按下 = 1，按下 = 0 */
+const IO = { i00: false, i01: true, i02: false };
+
+let prevStartReq = false, prevResetReq = false, prevTDone = false, firstScan = true;
+let simTime = 0;
+
+/* ================= 扫描（OB1 网络 0～7） ================= */
+function scan(dt) {
+  /* 网络 0：上电初始化（仅首次扫描） */
+  if (firstScan) {
+    DB.Phase = 0; DB.Mask = 0;
+    DB.Lamp = [false, false, false, false];
+    firstScan = false;
+  }
+
+  /* 网络 1：停止请求、启动/复位脉冲、SR 运行标志（复位优先） */
+  DB.StopReq = (!IO.i01) || DB.HMI_Stop;
+  DB.StartReq = IO.i00 || DB.HMI_Start;
+  DB.StartPulse = DB.StartReq && !prevStartReq;
+  prevStartReq = DB.StartReq;
+
+  const resetSrc = IO.i02 || DB.HMI_Reset;
+  DB.ResetPulse = resetSrc && !prevResetReq;
+  prevResetReq = resetSrc;
+
+  if (DB.StopReq || DB.Fault) DB.Run = false;
+  else if (DB.StartPulse) DB.Run = true;
+
+  /* 网络 2：AND 取低四位 + IN_RANGE 校验，故障锁存与复位 */
+  const nibOK = v => { const n = v & 0x0F; return n >= 1 && n <= 15; };
+  DB.GroupsOK = nibOK(DB.Group1) && nibOK(DB.Group2);
+  if ((DB.StartReq && !DB.GroupsOK) || (DB.Run && !DB.GroupsOK) || DB.Phase > 4) {
+    DB.Fault = true;                    /* (S) */
+  }
+  if (DB.Fault && DB.GroupsOK && DB.ResetPulse) {
+    DB.Fault = false;                   /* (R) */
+  }
+
+  /* 网络 3：相位 → PT_Set，共享 TON（T_Seq） */
+  if (DB.Phase === 1 || DB.Phase === 3) DB.PT_Set = 30000;
+  else if (DB.Phase === 2 || DB.Phase === 4) DB.PT_Set = 1000;
+  else DB.PT_Set = 30000;
+
+  const tonIn = DB.Run && !DB.T_Rst;
+  if (!tonIn) DB.ET = 0;
+  else DB.ET = Math.min(DB.ET + dt, DB.PT_Set);
+  DB.T_Done = tonIn && DB.ET >= DB.PT_Set;
+
+  /* 网络 4：启动跳转 + 相位推进 + T_Rst 单扫描复位脉冲 */
+  if (DB.Run && DB.Phase === 0) DB.Phase = 1;      /* 启动瞬间离开待机相位 */
+  const edge = DB.T_Done && !prevTDone;
+  prevTDone = DB.T_Done;
+  if (DB.Run && edge) DB.Phase = DB.Phase % 4 + 1;  /* MOD 4 + 1：16#04 回绕到 16#01 */
+  if (edge) DB.T_Rst = true;                       /* (S) 置位 */
+  if (!DB.T_Done && DB.T_Rst) DB.T_Rst = false;    /* (R) 下一扫描自复位 */
+
+  /* 网络 5：相位清零（位于推进之后，故优先） */
+  if (DB.StopReq || DB.Fault || DB.ResetPulse) DB.Phase = 0;
+
+  /* 网络 6：CALL FC10 */
+  let mask = 0;
+  const stRun = !DB.Fault && DB.Phase >= 1 && DB.Phase <= 4;
+  if (stRun) {
+    if (DB.Phase === 1) mask = DB.Group1 & 0x0F;
+    else if (DB.Phase === 3) mask = DB.Group2 & 0x0F;
+  }
+  DB.Mask = mask;
+  DB.Lamp[0] = (mask & 1) !== 0;
+  DB.Lamp[1] = (mask & 2) !== 0;
+  DB.Lamp[2] = (mask & 4) !== 0;
+  DB.Lamp[3] = (mask & 8) !== 0;
+
+  DB.Status_Fault = DB.Fault;
+  DB.Status_Stop = !DB.Fault && DB.Phase === 0;
+  DB.Status_Run = stRun;
+
+  /* 网络 7：Fault 常闭封锁 → 四路独立线圈 */
+  for (let i = 0; i < 4; i++) DB.Q[i] = DB.Lamp[i] && !DB.Fault;
+}
+
+/* ================= 渲染 ================= */
+const $ = id => document.getElementById(id);
+const hexB = v => '16#' + v.toString(16).toUpperCase().padStart(2, '0');
+const tSec = ms => (ms / 1000).toFixed(1);
+
+function colorWord(v) {
+  const map = [[1, '红'], [2, '黄'], [4, '绿'], [8, '白']];
+  const s = map.filter(m => v & m[0]).map(m => m[1]);
+  return s.length ? s.join(' ＋ ') : '无';
+}
+
+function render() {
+  if (window.__quiet) return;            /* 自检/快进时不刷新界面 */
+  /* 顶栏 chip */
+  $('c-phase').textContent = hexB(DB.Phase);
+  $('c-run').textContent = DB.Run ? '1' : '0';
+  $('c-fault').textContent = DB.Fault ? '1' : '0';
+  $('c-fault-chip').className = 'chip' + (DB.Fault ? ' bad' : '');
+
+  /* 现场输入 */
+  $('h-i00').className = 'hwbtn' + (IO.i00 ? ' on' : '');
+  $('s-i00').textContent = IO.i00 ? '1' : '0';
+  $('h-i01').className = 'hwbtn nc' + (IO.i01 ? '' : ' on');
+  $('s-i01').textContent = IO.i01 ? '1' : '0';
+  $('h-i02').className = 'hwbtn' + (IO.i02 ? ' on' : '');
+  $('s-i02').textContent = IO.i02 ? '1' : '0';
+
+  $('v-time').textContent = (simTime / 1000).toFixed(1) + ' s';
+  $('v-time2').textContent = (simTime / 1000).toFixed(1) + ' s';
+  $('v-et2').textContent = tSec(DB.ET) + ' / ' + tSec(DB.PT_Set) + ' s';
+
+  /* 拨码与组值 */
+  $('v-g1').innerHTML = hexB(DB.Group1) + '<i>' + colorWord(DB.Group1) + '</i>';
+  $('v-g2').innerHTML = hexB(DB.Group2) + '<i>' + colorWord(DB.Group2) + '</i>';
+  document.querySelectorAll('#dips1 .dip').forEach(el => {
+    const b = +el.dataset.b;
+    el.querySelector('.sw').className = 'sw' + ((DB.Group1 & b) ? ' on' : '');
+    el.querySelector('.knob').className = 'knob ' + ((DB.Group1 & b) ? 'up' : 'dn');
+  });
+  document.querySelectorAll('#dips2 .dip').forEach(el => {
+    const b = +el.dataset.b;
+    el.querySelector('.sw').className = 'sw' + ((DB.Group2 & b) ? ' on' : '');
+    el.querySelector('.knob').className = 'knob ' + ((DB.Group2 & b) ? 'up' : 'dn');
+  });
+  const locked = DB.Phase !== 0 && !DB.Fault;
+  $('dipwrap').className = 'dipwrap' + (locked ? ' locked' : '');
+  $('lk').textContent = locked ? '锁定中（相位 16#01～16#04，运行中不可改）'
+                               : '停止或故障状态下允许拨动拨码修改组值';
+  $('lk').className = 'lockbar' + (locked ? '' : ' free');
+
+  /* 相位流程 */
+  for (let i = 0; i <= 4; i++) {
+    $('ph' + i).className = 'node' + (DB.Phase === i ? ' act' : '');
+  }
+
+  /* 定时与组合 */
+  $('v-pt').textContent = 'T#' + (DB.PT_Set / 1000) + 's';
+  $('v-et').textContent = tSec(DB.ET) + ' s';
+  $('v-bar').style.width = (DB.PT_Set ? Math.min(100, DB.ET / DB.PT_Set * 100) : 0) + '%';
+  $('v-mask').textContent = hexB(DB.Mask);
+
+  /* 四路灯 */
+  for (let i = 0; i < 4; i++) $('l' + (i + 1)).className = 'lamp' + (DB.Q[i] ? ' on' : '');
+
+  /* 三态 */
+  $('st-run').className = 'st' + (DB.Status_Run ? ' on' : '');
+  $('st-stop').className = 'st' + (DB.Status_Stop ? ' on stop' : '');
+  $('st-fault').className = 'st' + (DB.Status_Fault ? ' on fault' : '');
+
+  /* DB1 监视 */
+  $('d-phase').textContent = hexB(DB.Phase);
+  $('d-pt').textContent = 'T#' + (DB.PT_Set / 1000) + 's';
+  $('d-tdone').textContent = DB.T_Done ? '1' : '0';
+  $('d-trset').textContent = DB.T_Rst ? '1' : '0';
+  $('d-run').textContent = DB.Run ? '1' : '0';
+  $('d-streq').textContent = DB.StopReq ? '1' : '0';
+  $('d-spulse').textContent = DB.StartPulse ? '1' : '0';
+  $('d-rpulse').textContent = DB.ResetPulse ? '1' : '0';
+  $('d-ok').textContent = DB.GroupsOK ? '1' : '0';
+  $('d-fault').textContent = DB.Fault ? '1' : '0';
+  $('d-g1').textContent = hexB(DB.Group1);
+  $('d-g2').textContent = hexB(DB.Group2);
+  $('d-mask').textContent = hexB(DB.Mask);
+
+  $('d-srun').textContent = DB.Status_Run ? '1' : '0';
+  $('d-sstop').textContent = DB.Status_Stop ? '1' : '0';
+  $('d-sfault').textContent = DB.Status_Fault ? '1' : '0';
+  $('d-lamps').textContent = DB.Q.map(v => v ? '1' : '0').join(' ');
+  for (let i = 0; i < 4; i++) $('q' + i).className = 'q' + (DB.Q[i] ? ' on' : '');
+
+  /* 按钮按下高亮 */
+  $('b-start').className = 'btn b1' + (DB.HMI_Start ? ' on' : '');
+  $('b-stop').className = 'btn b2' + (DB.HMI_Stop ? ' on' : '');
+  $('b-reset').className = 'btn b3' + (DB.HMI_Reset ? ' on' : '');
+}
+
+/* ================= 交互（手动操作） ================= */
+function toggleBit(group, bit) {
+  if (DB.Phase !== 0 && !DB.Fault) return;         /* 运行中锁定 */
+  if (group === 1) DB.Group1 ^= bit; else DB.Group2 ^= bit;
+  render();
+}
+document.querySelectorAll('.dip').forEach(el => {
+  el.addEventListener('click', () => toggleBit(+el.dataset.g, +el.dataset.b));
+});
+const pending = [];                     /* 按住中的按钮/输入：按仿真时间到期释放 */
+function hold(obj, key, ms) {
+  obj[key] = true; render();
+  pending.push({ at: simTime + ms, fn: () => { obj[key] = false; } });
+}
+$('h-i00').addEventListener('click', () => hold(IO, 'i00', 500));
+$('h-i01').addEventListener('click', () => hold(IO, 'i01', 500));
+$('h-i02').addEventListener('click', () => hold(IO, 'i02', 500));
+$('b-start').addEventListener('click', () => hold(DB, 'HMI_Start', 500));
+$('b-stop').addEventListener('click', () => hold(DB, 'HMI_Stop', 500));
+$('b-reset').addEventListener('click', () => hold(DB, 'HMI_Reset', 500));
+
+/* ================= 时间推进 ================= */
+function advance(dtSim) {
+  let remain = dtSim;
+  while (remain > 0.0001) {
+    const step = Math.min(remain, 5);   /* 5 ms 子步，保证边沿不丢 */
+    simTime += step;
+    runScript();
+    scan(step);
+    remain -= step;
+  }
+  render();
+}
+
+/* ================= 自动演示脚本（仿真毫秒） ================= */
+let evIdx = 0;
+const EV = [];
+function addPress(t, key, ms) { EV.push({ t: t, fn: () => hold(DB, key, ms) }); }
+function addIO(t, key, ms) { EV.push({ t: t, fn: () => hold(IO, key, ms) }); }
+function addDip(t, g, b) { EV.push({ t: t, fn: () => toggleBit(g, b) }); }
+function addHint(t, txt) { EV.push({ t: t, fn: () => { $('hint').innerHTML = txt; } }); }
+
+addHint(0, '① 待机：<b>Phase=16#00</b>，两组组值由拨码写入 Group1=16#09（红+白）、Group2=16#06（黄+绿）');
+addHint(1400, '② 按下外部启动 <b>I0.0</b> → StartPulse 置位 SR 的 Run，相位由 16#00 进入 <b>16#01</b>');
+addIO(1500, 'i00', 500);
+addHint(4000, '③ <b>16#01 第一组亮</b>：Mask=Group1=16#09，HL1、HL4 点亮，T_Seq 以 <b>PT=T#30s</b> 计时');
+addHint(31700, '④ 计满 30 s：<b>T_Done</b> 上升沿使相位 +1 并置位 <b>T_Rst</b>，PT 改写为 1 s');
+addHint(33400, '⑤ <b>16#03 第二组亮</b>：Mask=Group2=16#06，HL2、HL3 点亮，再次计时 30 s');
+addHint(62600, '⑥ 16#02、16#04 各 1 s 换组全灭：四灯全灭但「正常运行」仍亮，随后回到 <b>16#01</b> 开始第二轮（一轮 62 s）');
+addHint(67000, '⑦ 按下 HMI「停止」：<b>SR 复位优先</b>，Run=0、Phase 立即回到 16#00，四灯全灭');
+addPress(67500, 'HMI_Stop', 500);
+addHint(72000, '⑧ 待机时把第二组 4 位拨码全部拨下，使 <b>Group2=16#00</b>（组值无效）');
+addDip(72500, 2, 2);
+addDip(73500, 2, 4);
+addHint(77000, '⑨ 再次启动：StartReq 有效但 <b>GroupsOK=0</b> → 故障锁存，四灯封锁、状态转「故障」');
+addIO(77500, 'i00', 500);
+addHint(82000, '⑩ 补齐第二组拨码（Group2 恢复为 16#06）；故障已锁存，不会因组值恢复而自动清除');
+addDip(82500, 2, 2);
+addDip(83500, 2, 4);
+addHint(86000, '⑪ 按「复位」：<b>Fault 清除</b>，相位保持 16#00，回到停止状态');
+addPress(86500, 'HMI_Reset', 500);
+addHint(90000, '⑫ 再次启动：从 <b>16#01</b> 重新开始，证明故障排除后可正常恢复运行');
+addPress(90500, 'HMI_Start', 500);
+addHint(94000, '演示结束：共享一个 T_Seq 完成 30 s / 1 s 全部时段，停止与故障均优先于运行');
+
+function runScript() {
+  while (evIdx < EV.length && EV[evIdx].t <= simTime) {
+    EV[evIdx].fn();
+    evIdx++;
+  }
+  /* 按仿真时钟释放已按住的按钮与现场输入，避免释放时机随渲染抖动 */
+  for (let i = pending.length - 1; i >= 0; i--) {
+    if (simTime >= pending[i].at) {
+      pending[i].fn();
+      pending.splice(i, 1);
+    }
+  }
+}
+EV.sort((a, b) => a.t - b.t);
+
+/* ================= 驱动模式 ================= */
+const P = new URLSearchParams(location.search);
+const SPEED = parseFloat(P.get('speed') || '1');
+const MANUAL = P.get('manual') === '1';
+$('c-speed').textContent = SPEED + '×';
+
+window.__step = dtSim => { advance(dtSim); };
+window.__now = () => simTime;
+
+if (!MANUAL) {
+  let last = performance.now();
+  const loop = now => {
+    const real = Math.min(now - last, 120);
+    last = now;
+    advance(real * SPEED);
+    requestAnimationFrame(loop);
+  };
+  render();
+  requestAnimationFrame(loop);
+} else {
+  render();
+}
+</script>
+</body>
+</html>
